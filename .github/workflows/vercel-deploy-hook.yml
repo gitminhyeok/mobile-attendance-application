@@ -1,0 +1,16 @@
+name: Trigger Vercel Deploy Hook
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    # 소유자(gitminhyeok)의 push는 Vercel Git 연동이 이미 배포하므로 중복 배포 방지
+    if: github.event_name == 'workflow_dispatch' || github.actor != 'gitminhyeok'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call Vercel Deploy Hook
+        run: curl -fsS -X POST "${{ secrets.VERCEL_DEPLOY_HOOK_URL }}"
