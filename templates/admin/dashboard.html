@@ -248,15 +248,27 @@
                             <th class="py-4 px-3 w-px whitespace-nowrap font-bold">기수</th>
                             <th class="py-4 px-3 w-px whitespace-nowrap font-bold">전화번호</th>
                             <th class="py-4 px-3 font-bold">특이사항</th>
-                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold text-center">{{ current_year }} 출석률</th>
-                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold text-center">최근 출석일</th>
-                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold text-center text-red-500">미통보 불참</th>
+                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold text-center">
+                                <button type="button" onclick="sortMembers('rate')" class="sort-btn inline-flex items-center gap-1 uppercase tracking-wider hover:text-gray-800" data-sort="rate">
+                                    년간 출석률<i data-lucide="arrow-down" class="sort-arrow w-3 h-3 invisible"></i>
+                                </button>
+                            </th>
+                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold text-center">
+                                <button type="button" onclick="sortMembers('last')" class="sort-btn inline-flex items-center gap-1 uppercase tracking-wider hover:text-gray-800" data-sort="last">
+                                    최근 출석일<i data-lucide="arrow-down" class="sort-arrow w-3 h-3 invisible"></i>
+                                </button>
+                            </th>
+                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold text-center text-red-500">
+                                <button type="button" onclick="sortMembers('unnotified')" class="sort-btn inline-flex items-center gap-1 uppercase tracking-wider hover:text-gray-800" data-sort="unnotified">
+                                    미통보 불참<i data-lucide="arrow-down" class="sort-arrow w-3 h-3 invisible"></i>
+                                </button>
+                            </th>
                             <th class="py-4 px-3 w-px whitespace-nowrap font-bold text-center text-blue-500">병결</th>
                             <th class="py-4 px-3 w-px whitespace-nowrap font-bold text-center">저장</th>
                         </tr>
                     </thead>
+                    {% for group in member_groups %}
                     <tbody class="divide-y divide-gray-50">
-                        {% for group in member_groups %}
                         <tr>
                             <td colspan="9" class="pt-6 pb-2 px-3">
                                 <span class="text-sm font-bold {{ 'text-amber-600' if group.is_staff else 'text-gray-600' }}">{{ group.label }}</span>
@@ -267,7 +279,9 @@
                         <tr><td colspan="9" class="py-4 px-3 text-xs text-gray-400">이름 옆 별을 눌러 운영진을 지정하세요.</td></tr>
                         {% endif %}
                         {% for user in group.users %}
-                        <tr class="member-row group hover:bg-gray-50 transition-colors" data-name="{{ user.nickname | lower }}">
+                        <tr class="member-row group hover:bg-gray-50 transition-colors" data-name="{{ user.nickname | lower }}"
+                            data-order="{{ loop.index }}" data-rate="{{ user.year_rate }}" data-days-absent="{{ user.days_absent }}"
+                            data-unnotified="{{ [user.unnotified_date1, user.unnotified_date2] | select | sort | first or '' }}">
                             <td class="py-4 px-3 w-px whitespace-nowrap">
                                 <div class="flex items-center">
                                     <div class="relative shrink-0 mr-3">
@@ -338,8 +352,8 @@
                             </td>
                         </tr>
                         {% endfor %}
-                        {% endfor %}
                     </tbody>
+                    {% endfor %}
                 </table>
             </div>
 
@@ -980,11 +994,45 @@
             }
 
             grid.innerHTML += `
-                <div class="aspect-square rounded-md flex items-center justify-center font-bold text-xs transition-transform hover:scale-110 ${classes}" ${clickAttr}>
+                <div class="aspect-square rounded-md flex flex-col items-center justify-center gap-0.5 md:gap-1 font-bold text-xs transition-transform hover:scale-110 ${classes}" ${clickAttr}>
                     ${d}
+                    ${isWeekend ? `<div id="cal-count-${dateStr}" class="leading-tight text-center"></div>` : ''}
                 </div>
             `;
         }
+        loadMonthCounts(year, month);
+    }
+
+    // 총 / 정시 / 지각 counts on each weekend day up to today (members on the
+    // roster only, same as the attendance modal)
+    async function loadMonthCounts(year, month) {
+        let monthly;
+        try {
+            const res = await fetch(`/admin/api/attendance/monthly?year=${year}&month=${month}`);
+            if (!res.ok) return;
+            monthly = await res.json(); // { 'YYYY-MM-DD': { uid: 'present' | 'late' } }
+        } catch (e) {
+            console.error(e);
+            return;
+        }
+        if (year !== adminCalYear || month !== adminCalMonth) return; // month changed meanwhile
+
+        const roster = new Set(ALL_USERS.map(u => u.uid));
+        const now = new Date();
+        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        document.querySelectorAll('[id^="cal-count-"]').forEach(el => {
+            const dateStr = el.id.slice('cal-count-'.length);
+            if (dateStr > todayStr) { el.innerHTML = ''; return; }
+            const statuses = Object.entries(monthly[dateStr] || {})
+                .filter(([uid]) => roster.has(uid)).map(([, status]) => status);
+            const present = statuses.filter(s => s === 'present').length;
+            const late = statuses.filter(s => s === 'late').length;
+            const muted = present + late === 0 ? 'text-gray-300' : '';
+            el.innerHTML = `
+                <span class="block text-[9px] md:text-[11px] ${muted || 'text-gray-800'}">총 ${present + late}</span>
+                <span class="hidden md:block text-[9px] font-medium ${muted || 'text-gray-500'}">정시 ${present} · <span class="${muted || 'text-yellow-600'}">지각 ${late}</span></span>
+            `;
+        });
     }
 
     // --- Modal Logic ---
@@ -1072,6 +1120,42 @@
         });
     }
     
+    // 전체 멤버 관리 column sort (within 운영진 / 회원); clicking the active
+    // column again goes back to name order
+    let memberSortKey = null;
+    function sortMembers(key) {
+        memberSortKey = memberSortKey === key ? null : key;
+        const NEVER = Number.MAX_SAFE_INTEGER; // never attended = furthest ago
+        const compare = {
+            // 년간 출석률: highest first
+            rate: (a, b) => b.dataset.rate - a.dataset.rate,
+            // 최근 출석일: longest ago first
+            last: (a, b) => {
+                const da = +a.dataset.daysAbsent < 0 ? NEVER : +a.dataset.daysAbsent;
+                const db = +b.dataset.daysAbsent < 0 ? NEVER : +b.dataset.daysAbsent;
+                return db - da;
+            },
+            // 미통보 불참: oldest date first, members without one last
+            unnotified: (a, b) => {
+                const ua = a.dataset.unnotified, ub = b.dataset.unnotified;
+                if (!ua || !ub) return !ua - !ub;
+                return ua.localeCompare(ub);
+            },
+        }[memberSortKey];
+        const byName = (a, b) => a.dataset.order - b.dataset.order;
+
+        document.querySelectorAll('table tbody').forEach(tbody => {
+            const rows = [...tbody.querySelectorAll('tr.member-row')];
+            rows.sort((a, b) => (compare ? compare(a, b) : 0) || byName(a, b))
+                .forEach(row => tbody.appendChild(row));
+        });
+        document.querySelectorAll('.sort-btn').forEach(btn => {
+            const active = btn.dataset.sort === memberSortKey;
+            btn.classList.toggle('text-gray-800', active);
+            btn.querySelector('.sort-arrow').classList.toggle('invisible', !active);
+        });
+    }
+
     // 전체 멤버 관리 name search (desktop rows + mobile cards)
     function filterMemberList() {
         const query = document.getElementById('member-search').value.trim().toLowerCase();
@@ -1116,6 +1200,7 @@
             if (res.ok) {
                 // Success - Silent refresh
                 openAttendanceModal(selectedDate);
+                loadMonthCounts(adminCalYear, adminCalMonth);
             } else {
                 alert("Error: " + data.message);
             }

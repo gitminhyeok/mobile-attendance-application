@@ -34,15 +34,12 @@ class TestCheckIP:
         assert logic.check_ip("211.1.1.1 ") is False  # exact match only (XFF values arrive stripped)
 
 
-class TestSubtractMonths:
-    def test_simple(self):
-        assert logic.subtract_months(date(2026, 10, 15), 3) == date(2026, 7, 15)
-
-    def test_year_wrap(self):
-        assert logic.subtract_months(date(2026, 1, 10), 3) == date(2025, 10, 10)
-
-    def test_month_end_clamped(self):
-        assert logic.subtract_months(date(2026, 3, 31), 1) == date(2026, 2, 28)
+class TestQuarterStart:
+    def test_each_quarter(self):
+        assert logic.quarter_start(date(2026, 2, 14)) == date(2026, 1, 1)
+        assert logic.quarter_start(date(2026, 4, 1)) == date(2026, 4, 1)
+        assert logic.quarter_start(date(2026, 9, 30)) == date(2026, 7, 1)
+        assert logic.quarter_start(date(2026, 12, 31)) == date(2026, 10, 1)
 
 
 class TestParseUnnotifiedDate:
@@ -65,10 +62,15 @@ class TestPurgeExpiredUnnotified:
             ref, {"unnotified_date1": d1, "unnotified_date2": d2}, today)
         return kept, ref
 
-    def test_recent_dates_kept_without_write(self):
-        kept, ref = self._run("26-10-01", "26-09-15")
-        assert kept == ("26-10-01", "26-09-15")
+    def test_this_quarter_kept_without_write(self):
+        kept, ref = self._run("26-10-01", "26-10-12")
+        assert kept == ("26-10-01", "26-10-12")
         assert ref.update_calls == []
+
+    def test_last_quarter_dropped_on_quarter_start(self):
+        # 09-30 is gone on Oct 1 even though it is only one day old
+        kept, ref = self._run("26-09-30", "26-10-01", today=date(2026, 10, 1))
+        assert kept == ("26-10-01", "")
 
     def test_expired_date_dropped_and_compacted(self):
         kept, ref = self._run("26-01-01", "26-10-01")

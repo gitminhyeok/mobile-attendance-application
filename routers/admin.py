@@ -74,6 +74,31 @@ async def get_daily_attendance(request: Request, date: str, admin_uid: str = Dep
     return JSONResponse(result)
 
 
+@router.get("/admin/api/attendance/monthly")
+async def get_monthly_attendance(request: Request, year: int, month: int, admin_uid: str = Depends(require_admin)):
+    """{date: {uid: status}} for every class day of the month, for the
+    present/late counts shown on the admin calendar."""
+    db = get_db()
+    if not db:
+        return JSONResponse(status_code=500, content={"message": "Database error"})
+
+    prefix = f"{year}-{month:02d}"
+    docs = (
+        db.collection("attendance")
+        .where(filter=FieldFilter("date", ">=", f"{prefix}-01"))
+        .where(filter=FieldFilter("date", "<=", f"{prefix}-31"))
+        .stream()
+    )
+
+    result = {}
+    for doc in docs:
+        data = doc.to_dict()
+        if data.get("user_id") and data.get("date"):
+            result.setdefault(data["date"], {})[data["user_id"]] = data.get("status")
+
+    return JSONResponse(result)
+
+
 @router.post("/admin/api/attendance/batch")
 async def batch_update_attendance(request: Request, payload: BatchAttendanceRequest, admin_uid: str = Depends(require_admin)):
     # CSRF check
