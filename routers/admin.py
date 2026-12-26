@@ -8,7 +8,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from database import get_db
 from logic import (
-    get_current_kst_time, purge_expired_unnotified, member_status,
+    get_current_kst_time, purge_expired_unnotified, member_status, count_class_days_in_year,
     DROPOUT_DAYS, WARNING_DAYS, MEMO_MAX_LENGTH,
 )
 from dependencies import get_current_user_uid, require_admin, ADMIN_UIDS
@@ -38,6 +38,24 @@ def get_last_attendance_map(db) -> dict:
         if user_id and date_str and date_str > latest.get(user_id, ""):
             latest[user_id] = date_str
     return latest
+
+
+def get_yearly_attendance_counts(db, year: int) -> dict:
+    """Number of distinct class days each user attended (present or late) in
+    `year`, for the yearly attendance ring. Resets every January."""
+    days = {}
+    docs = (
+        db.collection("attendance")
+        .where(filter=FieldFilter("date", ">=", f"{year}-01-01"))
+        .where(filter=FieldFilter("date", "<=", f"{year}-12-31"))
+        .stream()
+    )
+    for doc in docs:
+        data = doc.to_dict()
+        user_id, date_str = data.get("user_id"), data.get("date")
+        if user_id and date_str and data.get("status") in ("present", "late"):
+            days.setdefault(user_id, set()).add(date_str)
+    return {user_id: len(dates) for user_id, dates in days.items()}
 
 
 @router.get("/admin/api/attendance/daily")
@@ -234,6 +252,8 @@ async def admin_dashboard(request: Request):
     today = now.date()
 
     last_attendance = get_last_attendance_map(db)
+    yearly_counts = get_yearly_attendance_counts(db, now.year)
+    year_class_days = count_class_days_in_year(now.year, now)
 
     for user_doc in users_ref:
         user_data = user_doc.to_dict()
@@ -276,7 +296,8 @@ async def admin_dashboard(request: Request):
             "is_sick_leave": is_sick_leave,
             "is_auth": is_auth,
             "is_staff": bool(user_data.get("is_staff", False)),
-            "memo": memo
+            "memo": memo,
+            "year_rate": min(100, int(yearly_counts.get(user_id, 0) / year_class_days * 100)),
         }
 
         if is_auth == 'pending':
@@ -357,6 +378,7 @@ async def admin_dashboard(request: Request):
         "total_pending": len(pending_list),
         "memo_map": {u["uid"]: u["memo"] for u in all_users_list + pending_list},
         "memo_max_length": MEMO_MAX_LENGTH,
-        "warning_days": WARNING_DAYS
+        "warning_days": WARNING_DAYS,
+        "current_year": now.year,
     }
     return templates.TemplateResponse(request, "admin/dashboard.html", context)

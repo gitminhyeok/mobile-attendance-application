@@ -20,7 +20,7 @@ ACTIVE_DAYS = 9     #  7 + 2: considered actively attending
 UNNOTIFIED_EXPIRY_MONTHS = 3
 
 # Max length of the admin memo on a user
-MEMO_MAX_LENGTH = 50
+MEMO_MAX_LENGTH = 200
 
 # Weekend class schedule (KST): weekday -> (attend_start, late_start, close)
 # present: attend_start <= t < late_start, late: late_start <= t < close
@@ -138,7 +138,18 @@ def count_valid_class_days(year: int, month: int, now=None) -> int:
     month counts up to today -- excluding today's class while it has not
     started yet. Returns at least 1 so callers can divide safely.
     """
+    return max(_count_class_days(year, month, now or get_current_kst_time()), 1)
+
+
+def count_class_days_in_year(year: int, now=None) -> int:
+    """Class days of the whole year so far, for the yearly attendance rate
+    (resets every January). Same counting rules as count_valid_class_days;
+    returns at least 1 so callers can divide safely."""
     now = now or get_current_kst_time()
+    return max(sum(_count_class_days(year, m, now) for m in range(1, 13)), 1)
+
+
+def _count_class_days(year: int, month: int, now) -> int:
     target = (year, month)
     current = (now.year, now.month)
 
@@ -159,4 +170,4 @@ def count_valid_class_days(year: int, month: int, now=None) -> int:
             continue  # today's class has not started yet
         count += 1
 
-    return max(count, 1)
+    return count
