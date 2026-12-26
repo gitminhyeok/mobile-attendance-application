@@ -239,8 +239,9 @@
                 </div>
             </div>
 
-            <!-- Desktop Table View (Hidden on mobile) -->
-            <div class="hidden md:block overflow-x-auto">
+            <!-- Desktop Table View: only on screens wide enough to show every
+                 column without sideways scrolling (cards below that) -->
+            <div class="hidden xl:block">
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="border-b-2 border-gray-100 text-xs text-gray-400 uppercase tracking-wider">
@@ -318,7 +319,7 @@
                             <td class="py-4 px-3">
                                 <textarea id="memo-{{ user.uid }}" rows="2" maxlength="{{ memo_max_length }}" placeholder="{{ memo_max_length }}자 이내"
                                     oninput="styleMemoBox(this)"
-                                    class="{{ 'bg-orange-50 border-orange-300' if user.memo else 'bg-gray-50 border-gray-200' }} border text-gray-800 text-xs text-center rounded-lg focus:ring-black focus:border-black block w-full min-w-44 p-2 placeholder-shown:pt-4 placeholder-shown:pb-0 resize-none">{{ user.memo }}</textarea>
+                                    class="{{ 'bg-orange-50 border-orange-300' if user.memo else 'bg-gray-50 border-gray-200' }} border text-gray-800 text-xs text-center rounded-lg focus:ring-black focus:border-black block w-full min-w-40 p-2 placeholder-shown:pt-4 placeholder-shown:pb-0 resize-none">{{ user.memo }}</textarea>
                             </td>
                             <td class="py-4 px-3 w-px whitespace-nowrap text-center">{{ year_ring(user.uid, user.year_rate) }}</td>
                             <td class="py-4 px-3 w-px whitespace-nowrap text-center">
@@ -361,8 +362,8 @@
                 </table>
             </div>
 
-            <!-- Mobile Card View (Shown only on mobile) -->
-            <div class="md:hidden space-y-4">
+            <!-- Card View (phones, tablets and narrow laptops) -->
+            <div class="xl:hidden space-y-4">
                 {% for group in member_groups %}
                 <div class="flex items-center {{ 'pt-4' if not loop.first else '' }}">
                     <span class="text-sm font-bold {{ 'text-amber-600' if group.is_staff else 'text-gray-600' }}">{{ group.label }}</span>
