@@ -244,31 +244,31 @@
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="border-b-2 border-gray-100 text-xs text-gray-400 uppercase tracking-wider">
-                            <th class="py-4 pl-4 font-bold">이름</th>
-                            <th class="py-4 font-bold">기수</th>
-                            <th class="py-4 font-bold">전화번호</th>
-                            <th class="py-4 font-bold">특이사항</th>
-                            <th class="py-4 font-bold text-center">{{ current_year }} 출석률</th>
-                            <th class="py-4 font-bold text-center">최근 출석일</th>
-                            <th class="py-4 font-bold text-center text-red-500">미통보 불참</th>
-                            <th class="py-4 font-bold text-center text-blue-500">병결</th>
-                            <th class="py-4 font-bold text-center">저장</th>
+                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold">이름</th>
+                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold">기수</th>
+                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold">전화번호</th>
+                            <th class="py-4 px-3 font-bold">특이사항</th>
+                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold text-center">{{ current_year }} 출석률</th>
+                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold text-center">최근 출석일</th>
+                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold text-center text-red-500">미통보 불참</th>
+                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold text-center text-blue-500">병결</th>
+                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold text-center">저장</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-50">
                         {% for group in member_groups %}
                         <tr>
-                            <td colspan="9" class="pt-6 pb-2 pl-4">
+                            <td colspan="9" class="pt-6 pb-2 px-3">
                                 <span class="text-sm font-bold {{ 'text-amber-600' if group.is_staff else 'text-gray-600' }}">{{ group.label }}</span>
                                 <span class="ml-2 {{ 'bg-amber-50 text-amber-700' if group.is_staff else 'bg-gray-100 text-gray-600' }} text-[11px] font-bold px-2 py-0.5 rounded-full">{{ group.users | length }}명</span>
                             </td>
                         </tr>
                         {% if not group.users %}
-                        <tr><td colspan="9" class="py-4 pl-4 text-xs text-gray-400">이름 옆 별을 눌러 운영진을 지정하세요.</td></tr>
+                        <tr><td colspan="9" class="py-4 px-3 text-xs text-gray-400">이름 옆 별을 눌러 운영진을 지정하세요.</td></tr>
                         {% endif %}
                         {% for user in group.users %}
                         <tr class="member-row group hover:bg-gray-50 transition-colors" data-name="{{ user.nickname | lower }}">
-                            <td class="py-4 pl-4">
+                            <td class="py-4 px-3 w-px whitespace-nowrap">
                                 <div class="flex items-center">
                                     <div class="relative shrink-0 mr-3">
                                         <img src="{{ user.profile_image if user.profile_image else 'https://ui-avatars.com/api/?name=' + user.nickname + '&background=random' }}"
@@ -285,31 +285,31 @@
                                     </div>
                                 </div>
                             </td>
-                            <td class="py-4">
+                            <td class="py-4 px-3 w-px whitespace-nowrap">
                                 <input type="text" id="batch-{{ user.uid }}" value="{{ user.batch }}" placeholder="YY-MM"
                                     onblur="autoFormatBatch(this)"
                                     class="bg-gray-50 border border-gray-200 text-gray-800 text-sm rounded-lg focus:ring-black focus:border-black block w-24 p-2.5 font-mono"
                                     maxlength="7">
                             </td>
-                            <td class="py-4">
+                            <td class="py-4 px-3 w-px whitespace-nowrap">
                                 <input type="tel" id="phone-{{ user.uid }}" value="{{ user.phone }}" placeholder="010-0000-0000"
                                     oninput="autoFormatPhone(this)"
                                     class="bg-gray-50 border border-gray-200 text-gray-800 text-sm rounded-lg focus:ring-black focus:border-black block w-32 p-2.5 font-mono"
                                     maxlength="13">
                             </td>
-                            <td class="py-4 pr-2">
+                            <td class="py-4 px-3">
                                 <textarea id="memo-{{ user.uid }}" rows="2" maxlength="{{ memo_max_length }}" placeholder="{{ memo_max_length }}자 이내"
                                     oninput="styleMemoBox(this)"
-                                    class="{{ 'bg-orange-50 border-orange-300' if user.memo else 'bg-gray-50 border-gray-200' }} border text-gray-800 text-xs text-center rounded-lg focus:ring-black focus:border-black block w-44 p-2 placeholder-shown:pt-4 placeholder-shown:pb-0 resize-none">{{ user.memo }}</textarea>
+                                    class="{{ 'bg-orange-50 border-orange-300' if user.memo else 'bg-gray-50 border-gray-200' }} border text-gray-800 text-xs text-center rounded-lg focus:ring-black focus:border-black block w-full min-w-44 p-2 placeholder-shown:pt-4 placeholder-shown:pb-0 resize-none">{{ user.memo }}</textarea>
                             </td>
-                            <td class="py-4 text-center">{{ year_ring(user.year_rate) }}</td>
-                            <td class="py-4 text-center">
+                            <td class="py-4 px-3 w-px whitespace-nowrap text-center">{{ year_ring(user.year_rate) }}</td>
+                            <td class="py-4 px-3 w-px whitespace-nowrap text-center">
                                 <span class="text-xs font-bold {{ 'text-red-500' if user.days_absent >= warning_days else 'text-gray-500' }}">
                                     {{ user.last_date }}
                                 </span>
                                 <div class="text-[9px] text-gray-400">({{ user.days_absent }} days ago)</div>
                             </td>
-                            <td class="py-4 text-center">
+                            <td class="py-4 px-3 w-px whitespace-nowrap text-center">
                                 <div class="flex flex-col gap-1 items-center">
                                     <input type="text" id="unnotified-date1-{{ user.uid }}" value="{{ user.unnotified_date1 }}" placeholder="YY-MM-DD"
                                         onblur="autoFormatDate(this)"
@@ -319,11 +319,11 @@
                                         class="bg-red-50 border border-red-100 text-red-900 text-[10px] rounded-md w-20 p-1 text-center font-bold focus:ring-red-500">
                                 </div>
                             </td>
-                            <td class="py-4 text-center">
+                            <td class="py-4 px-3 w-px whitespace-nowrap text-center">
                                 <input type="checkbox" id="sick-{{ user.uid }}" {{ 'checked' if user.is_sick_leave else '' }}
                                     class="w-6 h-6 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 focus:ring-2 mx-auto block">
                             </td>
-                            <td class="py-4 text-center">
+                            <td class="py-4 px-3 w-px whitespace-nowrap text-center">
                                 <div class="flex items-center justify-center space-x-2">
                                     <input type="hidden" id="is_auth-{{ user.uid }}" value="{{ user.is_auth }}">
                                     <button onclick="updateUserInfo('{{ user.uid }}')" 
