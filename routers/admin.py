@@ -40,22 +40,21 @@ def get_last_attendance_map(db) -> dict:
     return latest
 
 
-def get_yearly_attendance_counts(db, year: int) -> dict:
-    """Number of distinct class days each user attended (present or late) in
-    `year`, for the yearly attendance ring. Resets every January."""
+def get_yearly_attendance_counts(db) -> dict:
+    """{year: {uid: distinct class days attended (present or late)}} for every
+    year with records, for the yearly attendance ring and its year switcher.
+    Each year counts on its own, so the ring resets every January."""
     days = {}
-    docs = (
-        db.collection("attendance")
-        .where(filter=FieldFilter("date", ">=", f"{year}-01-01"))
-        .where(filter=FieldFilter("date", "<=", f"{year}-12-31"))
-        .stream()
-    )
+    docs = db.collection("attendance").select(["user_id", "date", "status"]).stream()
     for doc in docs:
         data = doc.to_dict()
         user_id, date_str = data.get("user_id"), data.get("date")
         if user_id and date_str and data.get("status") in ("present", "late"):
-            days.setdefault(user_id, set()).add(date_str)
-    return {user_id: len(dates) for user_id, dates in days.items()}
+            days.setdefault(int(date_str[:4]), {}).setdefault(user_id, set()).add(date_str)
+    return {
+        year: {user_id: len(dates) for user_id, dates in users.items()}
+        for year, users in days.items()
+    }
 
 
 @router.get("/admin/api/attendance/daily")
@@ -277,8 +276,13 @@ async def admin_dashboard(request: Request):
     today = now.date()
 
     last_attendance = get_last_attendance_map(db)
-    yearly_counts = get_yearly_attendance_counts(db, now.year)
-    year_class_days = count_class_days_in_year(now.year, now)
+    yearly_counts = get_yearly_attendance_counts(db)
+    years = sorted(set(yearly_counts) | {now.year}, reverse=True)
+    year_class_days = {y: count_class_days_in_year(y, now) for y in years}
+
+    def year_rate(user_id, year):
+        attended = yearly_counts.get(year, {}).get(user_id, 0)
+        return min(100, int(attended / year_class_days[year] * 100))
 
     for user_doc in users_ref:
         user_data = user_doc.to_dict()
@@ -322,7 +326,7 @@ async def admin_dashboard(request: Request):
             "is_auth": is_auth,
             "is_staff": bool(user_data.get("is_staff", False)),
             "memo": memo,
-            "year_rate": min(100, int(yearly_counts.get(user_id, 0) / year_class_days * 100)),
+            "year_rate": year_rate(user_id, now.year),
         }
 
         if is_auth == 'pending':
@@ -405,5 +409,11 @@ async def admin_dashboard(request: Request):
         "memo_max_length": MEMO_MAX_LENGTH,
         "warning_days": WARNING_DAYS,
         "current_year": now.year,
+        # Past years stay viewable from the 년간 출석률 year switcher
+        "years": years,
+        "year_rates": {
+            str(y): {u["uid"]: year_rate(u["uid"], y) for u in all_users_list}
+            for y in years
+        },
     }
     return templates.TemplateResponse(request, "admin/dashboard.html", context)

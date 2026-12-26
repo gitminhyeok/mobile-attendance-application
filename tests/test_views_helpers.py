@@ -80,7 +80,7 @@ class TestLastAttendanceMap:
 
 
 class TestYearlyAttendanceCounts:
-    def test_counts_distinct_days_in_year(self):
+    def test_counts_distinct_days_per_year(self):
         db = FakeDB({"attendance": {
             "a1": {"user_id": "u1", "date": "2026-10-03", "status": "present"},
             "a2": {"user_id": "u1", "date": "2026-10-10", "status": "late"},
@@ -88,4 +88,4 @@ class TestYearlyAttendanceCounts:
             "a4": {"user_id": "u1", "date": "2025-12-28", "status": "present"},  # last year
             "a5": {"user_id": "u2", "date": "2026-01-04", "status": "present"},
         }})
-        assert get_yearly_attendance_counts(db, 2026) == {"u1": 2, "u2": 1}
+        assert get_yearly_attendance_counts(db) == {2026: {"u1": 2, "u2": 1}, 2025: {"u1": 1}}
