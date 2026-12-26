@@ -249,13 +249,13 @@
                             <th class="py-4 px-3 w-px whitespace-nowrap font-bold">전화번호</th>
                             <th class="py-4 px-3 font-bold">특이사항</th>
                             <th class="py-4 px-3 w-px whitespace-nowrap font-bold text-center">
+                                <select id="ring-year" onchange="setRingYear(this.value)" title="연도 선택"
+                                    class="block mx-auto mb-1 py-0.5 pl-2 pr-6 bg-gray-50 border border-gray-200 rounded-md text-[11px] font-bold text-gray-600 normal-case tracking-normal focus:ring-black focus:border-black cursor-pointer">
+                                    {% for y in years %}<option value="{{ y }}">{{ y }}년</option>{% endfor %}
+                                </select>
                                 <button type="button" onclick="sortMembers('rate')" class="sort-btn inline-flex items-center gap-1 uppercase tracking-wider hover:text-gray-800" data-sort="rate">
                                     년간 출석률<i data-lucide="arrow-down" class="sort-arrow w-3 h-3 invisible"></i>
                                 </button>
-                                <select id="ring-year" onchange="setRingYear(this.value)" title="연도 선택"
-                                    class="block mx-auto mt-1 py-0.5 pl-2 pr-6 bg-gray-50 border border-gray-200 rounded-md text-[11px] font-bold text-gray-600 normal-case tracking-normal focus:ring-black focus:border-black cursor-pointer">
-                                    {% for y in years %}<option value="{{ y }}">{{ y }}년</option>{% endfor %}
-                                </select>
                             </th>
                             <th class="py-4 px-3 w-px whitespace-nowrap font-bold text-center">
                                 <button type="button" onclick="sortMembers('last')" class="sort-btn inline-flex items-center gap-1 uppercase tracking-wider hover:text-gray-800" data-sort="last">
