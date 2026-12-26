@@ -45,3 +45,13 @@ def test_member_status_fallbacks():
     assert logic.member_status({"status": "withdrawn"}) == "withdrawn"
     assert logic.member_status({}) == "approved"
     assert logic.member_status(None) == "approved"
+
+
+def test_year_sums_months_so_far():
+    # Jan-Sep 2026 have 78 weekend days; plus Oct up to the 12th -> 4
+    assert logic.count_class_days_in_year(2026, now=kst(2026, 10, 12)) == 82
+
+
+def test_year_resets_in_january():
+    # Jan 1 2027 is a Friday: no class yet this year, floor of 1
+    assert logic.count_class_days_in_year(2027, now=kst(2027, 1, 1)) == 1

@@ -3,6 +3,17 @@
 {% block title %}MAGNUS - Admin{% endblock %}
 
 {% block content %}
+{% macro year_ring(uid, rate, size=44) %}
+{% set color = '#16a34a' if rate >= 70 else ('#f59e0b' if rate >= 40 else '#ef4444') %}
+<div class="year-ring relative inline-flex items-center justify-center shrink-0" data-uid="{{ uid }}" style="width: {{ size }}px; height: {{ size }}px;" title="{{ current_year }}년 출석률 {{ rate }}%">
+    <svg viewBox="0 0 36 36" class="w-full h-full -rotate-90">
+        <circle cx="18" cy="18" r="15.5" fill="none" stroke="#e5e7eb" stroke-width="3.5"/>
+        <circle class="ring-arc" cx="18" cy="18" r="15.5" fill="none" stroke="{{ color }}" stroke-width="3.5"
+                stroke-linecap="round" pathLength="100" stroke-dasharray="{{ rate }} 100"/>
+    </svg>
+    <span class="ring-label absolute font-bold text-gray-700" style="font-size: {{ (size * 0.24) | round | int }}px;">{{ rate }}%</span>
+</div>
+{% endmacro %}
 {% set STAR_SVG %}<svg class="w-4 h-4" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>{% endset %}
 <style>
     /* 운영진 star: grey outline = 회원, filled gold = 운영진 */
@@ -214,42 +225,69 @@
 
         <!-- All Members Management Section -->
         <div class="mt-12 bg-white rounded-xl shadow-lg p-8">
-            <div class="flex items-center justify-between mb-8 border-b border-gray-100 pb-4">
+            <div class="flex flex-wrap gap-3 items-center justify-between mb-8 border-b border-gray-100 pb-4">
                 <h2 class="text-xl md:text-2xl font-bold text-gray-800 flex items-center">
                     <i data-lucide="users" class="w-6 h-6 mr-3"></i> 전체 멤버 관리
                 </h2>
-                <span class="bg-gray-100 text-gray-800 text-sm font-bold px-4 py-1.5 rounded-full">{{ total_users }} Members</span>
+                <div class="flex items-center gap-3">
+                    <div class="relative">
+                        <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <input type="search" id="member-search" oninput="filterMemberList()" placeholder="이름 검색"
+                            class="w-32 md:w-56 pl-9 pr-3 py-1.5 bg-gray-50 border border-gray-200 rounded-full text-sm focus:ring-black focus:border-black">
+                    </div>
+                    <span class="shrink-0 bg-gray-100 text-gray-800 text-sm font-bold px-4 py-1.5 rounded-full">{{ total_users }} Members</span>
+                </div>
             </div>
 
-            <!-- Desktop Table View (Hidden on mobile) -->
-            <div class="hidden md:block overflow-x-auto">
+            <!-- Desktop Table View: only on screens wide enough to show every
+                 column without sideways scrolling (cards below that) -->
+            <div class="hidden xl:block">
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="border-b-2 border-gray-100 text-xs text-gray-400 uppercase tracking-wider">
-                            <th class="py-4 pl-4 font-bold">이름</th>
-                            <th class="py-4 font-bold">기수</th>
-                            <th class="py-4 font-bold">전화번호</th>
-                            <th class="py-4 font-bold">특이사항</th>
-                            <th class="py-4 font-bold text-center">최근 출석일</th>
-                            <th class="py-4 font-bold text-center text-red-500">미통보 불참</th>
-                            <th class="py-4 font-bold text-center text-blue-500">병결</th>
-                            <th class="py-4 font-bold text-center">저장</th>
+                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold">이름</th>
+                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold">기수</th>
+                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold">전화번호</th>
+                            <th class="py-4 px-3 font-bold">특이사항</th>
+                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold text-center">
+                                <select id="ring-year" onchange="setRingYear(this.value)" title="연도 선택"
+                                    class="block mx-auto mb-1 py-0.5 pl-2 pr-6 bg-gray-50 border border-gray-200 rounded-md text-[11px] font-bold text-gray-600 normal-case tracking-normal focus:ring-black focus:border-black cursor-pointer">
+                                    {% for y in years %}<option value="{{ y }}">{{ y }}년</option>{% endfor %}
+                                </select>
+                                <button type="button" onclick="sortMembers('rate')" class="sort-btn inline-flex items-center gap-1 uppercase tracking-wider hover:text-gray-800" data-sort="rate">
+                                    년간 출석률<i data-lucide="arrow-down" class="sort-arrow w-3 h-3 invisible"></i>
+                                </button>
+                            </th>
+                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold text-center">
+                                <button type="button" onclick="sortMembers('last')" class="sort-btn inline-flex items-center gap-1 uppercase tracking-wider hover:text-gray-800" data-sort="last">
+                                    최근 출석일<i data-lucide="arrow-down" class="sort-arrow w-3 h-3 invisible"></i>
+                                </button>
+                            </th>
+                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold text-center text-red-500">
+                                <button type="button" onclick="sortMembers('unnotified')" class="sort-btn inline-flex items-center gap-1 uppercase tracking-wider hover:text-gray-800" data-sort="unnotified">
+                                    미통보 불참<i data-lucide="arrow-down" class="sort-arrow w-3 h-3 invisible"></i>
+                                </button>
+                            </th>
+                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold text-center text-blue-500">병결</th>
+                            <th class="py-4 px-3 w-px whitespace-nowrap font-bold text-center">저장</th>
                         </tr>
                     </thead>
+                    {% for group in member_groups %}
                     <tbody class="divide-y divide-gray-50">
-                        {% for group in member_groups %}
                         <tr>
-                            <td colspan="8" class="pt-6 pb-2 pl-4">
+                            <td colspan="9" class="pt-6 pb-2 px-3">
                                 <span class="text-sm font-bold {{ 'text-amber-600' if group.is_staff else 'text-gray-600' }}">{{ group.label }}</span>
                                 <span class="ml-2 {{ 'bg-amber-50 text-amber-700' if group.is_staff else 'bg-gray-100 text-gray-600' }} text-[11px] font-bold px-2 py-0.5 rounded-full">{{ group.users | length }}명</span>
                             </td>
                         </tr>
                         {% if not group.users %}
-                        <tr><td colspan="8" class="py-4 pl-4 text-xs text-gray-400">이름 옆 별을 눌러 운영진을 지정하세요.</td></tr>
+                        <tr><td colspan="9" class="py-4 px-3 text-xs text-gray-400">이름 옆 별을 눌러 운영진을 지정하세요.</td></tr>
                         {% endif %}
                         {% for user in group.users %}
-                        <tr class="group hover:bg-gray-50 transition-colors">
-                            <td class="py-4 pl-4">
+                        <tr class="member-row group hover:bg-gray-50 transition-colors" data-name="{{ user.nickname | lower }}"
+                            data-order="{{ loop.index }}" data-rate="{{ user.year_rate }}" data-days-absent="{{ user.days_absent }}"
+                            data-unnotified="{{ [user.unnotified_date1, user.unnotified_date2] | select | sort | first or '' }}">
+                            <td class="py-4 px-3 w-px whitespace-nowrap">
                                 <div class="flex items-center">
                                     <div class="relative shrink-0 mr-3">
                                         <img src="{{ user.profile_image if user.profile_image else 'https://ui-avatars.com/api/?name=' + user.nickname + '&background=random' }}"
@@ -266,30 +304,31 @@
                                     </div>
                                 </div>
                             </td>
-                            <td class="py-4">
+                            <td class="py-4 px-3 w-px whitespace-nowrap">
                                 <input type="text" id="batch-{{ user.uid }}" value="{{ user.batch }}" placeholder="YY-MM"
                                     onblur="autoFormatBatch(this)"
                                     class="bg-gray-50 border border-gray-200 text-gray-800 text-sm rounded-lg focus:ring-black focus:border-black block w-24 p-2.5 font-mono"
                                     maxlength="7">
                             </td>
-                            <td class="py-4">
+                            <td class="py-4 px-3 w-px whitespace-nowrap">
                                 <input type="tel" id="phone-{{ user.uid }}" value="{{ user.phone }}" placeholder="010-0000-0000"
                                     oninput="autoFormatPhone(this)"
                                     class="bg-gray-50 border border-gray-200 text-gray-800 text-sm rounded-lg focus:ring-black focus:border-black block w-32 p-2.5 font-mono"
                                     maxlength="13">
                             </td>
-                            <td class="py-4 pr-2">
+                            <td class="py-4 px-3">
                                 <textarea id="memo-{{ user.uid }}" rows="2" maxlength="{{ memo_max_length }}" placeholder="{{ memo_max_length }}자 이내"
                                     oninput="styleMemoBox(this)"
-                                    class="{{ 'bg-orange-50 border-orange-300' if user.memo else 'bg-gray-50 border-gray-200' }} border text-gray-800 text-xs text-center rounded-lg focus:ring-black focus:border-black block w-44 p-2 placeholder-shown:pt-4 placeholder-shown:pb-0 resize-none">{{ user.memo }}</textarea>
+                                    class="{{ 'bg-orange-50 border-orange-300' if user.memo else 'bg-gray-50 border-gray-200' }} border text-gray-800 text-xs text-center rounded-lg focus:ring-black focus:border-black block w-full min-w-40 p-2 placeholder-shown:pt-4 placeholder-shown:pb-0 resize-none">{{ user.memo }}</textarea>
                             </td>
-                            <td class="py-4 text-center">
+                            <td class="py-4 px-3 w-px whitespace-nowrap text-center">{{ year_ring(user.uid, user.year_rate) }}</td>
+                            <td class="py-4 px-3 w-px whitespace-nowrap text-center">
                                 <span class="text-xs font-bold {{ 'text-red-500' if user.days_absent >= warning_days else 'text-gray-500' }}">
                                     {{ user.last_date }}
                                 </span>
                                 <div class="text-[9px] text-gray-400">({{ user.days_absent }} days ago)</div>
                             </td>
-                            <td class="py-4 text-center">
+                            <td class="py-4 px-3 w-px whitespace-nowrap text-center">
                                 <div class="flex flex-col gap-1 items-center">
                                     <input type="text" id="unnotified-date1-{{ user.uid }}" value="{{ user.unnotified_date1 }}" placeholder="YY-MM-DD"
                                         onblur="autoFormatDate(this)"
@@ -299,11 +338,11 @@
                                         class="bg-red-50 border border-red-100 text-red-900 text-[10px] rounded-md w-20 p-1 text-center font-bold focus:ring-red-500">
                                 </div>
                             </td>
-                            <td class="py-4 text-center">
+                            <td class="py-4 px-3 w-px whitespace-nowrap text-center">
                                 <input type="checkbox" id="sick-{{ user.uid }}" {{ 'checked' if user.is_sick_leave else '' }}
                                     class="w-6 h-6 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 focus:ring-2 mx-auto block">
                             </td>
-                            <td class="py-4 text-center">
+                            <td class="py-4 px-3 w-px whitespace-nowrap text-center">
                                 <div class="flex items-center justify-center space-x-2">
                                     <input type="hidden" id="is_auth-{{ user.uid }}" value="{{ user.is_auth }}">
                                     <button onclick="updateUserInfo('{{ user.uid }}')" 
@@ -318,13 +357,13 @@
                             </td>
                         </tr>
                         {% endfor %}
-                        {% endfor %}
                     </tbody>
+                    {% endfor %}
                 </table>
             </div>
 
-            <!-- Mobile Card View (Shown only on mobile) -->
-            <div class="md:hidden space-y-4">
+            <!-- Card View (phones, tablets and narrow laptops) -->
+            <div class="xl:hidden space-y-4">
                 {% for group in member_groups %}
                 <div class="flex items-center {{ 'pt-4' if not loop.first else '' }}">
                     <span class="text-sm font-bold {{ 'text-amber-600' if group.is_staff else 'text-gray-600' }}">{{ group.label }}</span>
@@ -334,8 +373,8 @@
                 <p class="text-xs text-gray-400">멤버를 눌러 이름 옆 별로 운영진을 지정하세요.</p>
                 {% endif %}
                 {% for user in group.users %}
-                <div data-uid="{{ user.uid }}" onclick="openEditModalByUid(this.dataset.uid)"
-                    class="p-4 bg-gray-50 rounded-xl border border-gray-100 flex items-center justify-between active:scale-95 transition-transform cursor-pointer">
+                <div data-uid="{{ user.uid }}" data-name="{{ user.nickname | lower }}" onclick="openEditModalByUid(this.dataset.uid)"
+                    class="member-row p-4 bg-gray-50 rounded-xl border border-gray-100 flex items-center justify-between active:scale-95 transition-transform cursor-pointer">
                     <div class="flex items-center">
                         <div class="relative shrink-0 mr-4">
                             <img src="{{ user.profile_image if user.profile_image else 'https://ui-avatars.com/api/?name=' + user.nickname + '&background=random' }}"
@@ -347,6 +386,7 @@
                             <p class="text-[10px] text-gray-400">기수: {{ user.batch if user.batch else '-' }}</p>
                         </div>
                     </div>
+                    <div class="ml-auto mr-3">{{ year_ring(user.uid, user.year_rate, 36) }}</div>
                     <div class="text-right">
                         <span class="text-[10px] font-bold block uppercase {{ 'text-red-500' if user.days_absent >= warning_days else 'text-gray-400' }}">
                             {{ user.last_date }}
@@ -385,7 +425,8 @@
                     <div class="p-5 border-t border-gray-100 bg-white">
                         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                             {% for user in batch.users %}
-                            <div class="grid grid-cols-[5rem_1fr] items-center gap-2 p-4 pl-8 rounded-xl border border-gray-50 bg-gray-50/50 hover:border-gray-200 hover:bg-white transition-all shadow-sm">
+                            <div data-uid="{{ user.uid }}" onclick="openEditModalByUid(this.dataset.uid)"
+                                class="grid grid-cols-[5rem_1fr] items-center gap-2 p-4 pl-8 rounded-xl border border-gray-50 bg-gray-50/50 hover:border-gray-200 hover:bg-white cursor-pointer active:scale-95 transition-all shadow-sm">
                                 <span class="font-bold text-gray-800 text-base truncate">{{ user.nickname }}</span>
                                 <span class="text-sm text-gray-400 font-mono tracking-tighter">{{ user.phone if user.phone else '' }}</span>
                             </div>
@@ -958,11 +999,45 @@
             }
 
             grid.innerHTML += `
-                <div class="aspect-square rounded-md flex items-center justify-center font-bold text-xs transition-transform hover:scale-110 ${classes}" ${clickAttr}>
+                <div class="aspect-square rounded-md flex flex-col items-center justify-center gap-0.5 md:gap-1 font-bold text-xs transition-transform hover:scale-110 ${classes}" ${clickAttr}>
                     ${d}
+                    ${isWeekend ? `<div id="cal-count-${dateStr}" class="leading-tight text-center"></div>` : ''}
                 </div>
             `;
         }
+        loadMonthCounts(year, month);
+    }
+
+    // 총 / 정시 / 지각 counts on each weekend day up to today (members on the
+    // roster only, same as the attendance modal)
+    async function loadMonthCounts(year, month) {
+        let monthly;
+        try {
+            const res = await fetch(`/admin/api/attendance/monthly?year=${year}&month=${month}`);
+            if (!res.ok) return;
+            monthly = await res.json(); // { 'YYYY-MM-DD': { uid: 'present' | 'late' } }
+        } catch (e) {
+            console.error(e);
+            return;
+        }
+        if (year !== adminCalYear || month !== adminCalMonth) return; // month changed meanwhile
+
+        const roster = new Set(ALL_USERS.map(u => u.uid));
+        const now = new Date();
+        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        document.querySelectorAll('[id^="cal-count-"]').forEach(el => {
+            const dateStr = el.id.slice('cal-count-'.length);
+            if (dateStr > todayStr) { el.innerHTML = ''; return; }
+            const statuses = Object.entries(monthly[dateStr] || {})
+                .filter(([uid]) => roster.has(uid)).map(([, status]) => status);
+            const present = statuses.filter(s => s === 'present').length;
+            const late = statuses.filter(s => s === 'late').length;
+            const muted = present + late === 0 ? 'text-gray-300' : '';
+            el.innerHTML = `
+                <span class="block text-[10px] md:text-sm ${muted || 'text-gray-800'}">총 ${present + late}</span>
+                <span class="hidden md:block text-xs font-semibold ${muted || 'text-gray-500'}">정시 ${present} · <span class="${muted || 'text-yellow-600'}">지각 ${late}</span></span>
+            `;
+        });
     }
 
     // --- Modal Logic ---
@@ -1050,6 +1125,71 @@
         });
     }
     
+    // 년간 출석률 year switcher: redraws every ring (table + mobile cards)
+    const YEAR_RATES = {{ year_rates | tojson }};
+    function ringColor(rate) {
+        return rate >= 70 ? '#16a34a' : (rate >= 40 ? '#f59e0b' : '#ef4444');
+    }
+    function setRingYear(year) {
+        const rates = YEAR_RATES[year] || {};
+        document.querySelectorAll('.year-ring').forEach(ring => {
+            const rate = rates[ring.dataset.uid] || 0;
+            const arc = ring.querySelector('.ring-arc');
+            arc.setAttribute('stroke-dasharray', `${rate} 100`);
+            arc.setAttribute('stroke', ringColor(rate));
+            ring.querySelector('.ring-label').textContent = `${rate}%`;
+            ring.title = `${year}년 출석률 ${rate}%`;
+        });
+        document.querySelectorAll('tr.member-row').forEach(row => {
+            row.dataset.rate = rates[row.querySelector('.year-ring').dataset.uid] || 0;
+        });
+        if (memberSortKey === 'rate') { memberSortKey = null; sortMembers('rate'); }
+    }
+
+    // 전체 멤버 관리 column sort (within 운영진 / 회원); clicking the active
+    // column again goes back to name order
+    let memberSortKey = null;
+    function sortMembers(key) {
+        memberSortKey = memberSortKey === key ? null : key;
+        const NEVER = Number.MAX_SAFE_INTEGER; // never attended = furthest ago
+        const compare = {
+            // 년간 출석률: highest first
+            rate: (a, b) => b.dataset.rate - a.dataset.rate,
+            // 최근 출석일: longest ago first
+            last: (a, b) => {
+                const da = +a.dataset.daysAbsent < 0 ? NEVER : +a.dataset.daysAbsent;
+                const db = +b.dataset.daysAbsent < 0 ? NEVER : +b.dataset.daysAbsent;
+                return db - da;
+            },
+            // 미통보 불참: oldest date first, members without one last
+            unnotified: (a, b) => {
+                const ua = a.dataset.unnotified, ub = b.dataset.unnotified;
+                if (!ua || !ub) return !ua - !ub;
+                return ua.localeCompare(ub);
+            },
+        }[memberSortKey];
+        const byName = (a, b) => a.dataset.order - b.dataset.order;
+
+        document.querySelectorAll('table tbody').forEach(tbody => {
+            const rows = [...tbody.querySelectorAll('tr.member-row')];
+            rows.sort((a, b) => (compare ? compare(a, b) : 0) || byName(a, b))
+                .forEach(row => tbody.appendChild(row));
+        });
+        document.querySelectorAll('.sort-btn').forEach(btn => {
+            const active = btn.dataset.sort === memberSortKey;
+            btn.classList.toggle('text-gray-800', active);
+            btn.querySelector('.sort-arrow').classList.toggle('invisible', !active);
+        });
+    }
+
+    // 전체 멤버 관리 name search (desktop rows + mobile cards)
+    function filterMemberList() {
+        const query = document.getElementById('member-search').value.trim().toLowerCase();
+        document.querySelectorAll('.member-row').forEach(row => {
+            row.classList.toggle('hidden', !row.dataset.name.includes(query));
+        });
+    }
+
     function filterModalMembers() {
         const query = document.getElementById('modal-search').value.toLowerCase();
         document.querySelectorAll('.member-item').forEach(item => {
@@ -1086,6 +1226,7 @@
             if (res.ok) {
                 // Success - Silent refresh
                 openAttendanceModal(selectedDate);
+                loadMonthCounts(adminCalYear, adminCalMonth);
             } else {
                 alert("Error: " + data.message);
             }

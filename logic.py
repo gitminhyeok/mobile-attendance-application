@@ -16,11 +16,8 @@ DROPOUT_DAYS = 23   # 21 + 2: eligible for removal
 WARNING_DAYS = 16   # 14 + 2: warning threshold
 ACTIVE_DAYS = 9     #  7 + 2: considered actively attending
 
-# Unnotified absence records expire after this many months
-UNNOTIFIED_EXPIRY_MONTHS = 3
-
 # Max length of the admin memo on a user
-MEMO_MAX_LENGTH = 50
+MEMO_MAX_LENGTH = 200
 
 # Weekend class schedule (KST): weekday -> (attend_start, late_start, close)
 # present: attend_start <= t < late_start, late: late_start <= t < close
@@ -47,23 +44,20 @@ def parse_unnotified_date(date_str: str):
     return None
 
 
-def subtract_months(d, months: int):
-    """Return the same day `months` months earlier, clamped to the end of the month."""
-    month_index = d.year * 12 + (d.month - 1) - months
-    year, month = divmod(month_index, 12)
-    month += 1
-    last_day = calendar.monthrange(year, month)[1]
-    return d.replace(year=year, month=month, day=min(d.day, last_day))
+def quarter_start(d):
+    """First day of d's quarter: Jan 1, Apr 1, Jul 1 or Oct 1."""
+    return d.replace(month=(d.month - 1) // 3 * 3 + 1, day=1)
 
 
 def purge_expired_unnotified(user_ref, user_data: dict, today) -> tuple:
     """
-    Drop unnotified dates older than UNNOTIFIED_EXPIRY_MONTHS and write the change back.
+    Drop unnotified dates from before the current quarter (they reset on
+    Jan 1, Apr 1, Jul 1 and Oct 1) and write the change back.
     Remaining dates are compacted into unnotified_date1 first.
     Returns the (unnotified_date1, unnotified_date2) that are still valid.
     """
     original = [user_data.get("unnotified_date1", "") or "", user_data.get("unnotified_date2", "") or ""]
-    cutoff = subtract_months(today, UNNOTIFIED_EXPIRY_MONTHS)
+    cutoff = quarter_start(today)
 
     kept = []
     for date_str in original:
@@ -138,7 +132,18 @@ def count_valid_class_days(year: int, month: int, now=None) -> int:
     month counts up to today -- excluding today's class while it has not
     started yet. Returns at least 1 so callers can divide safely.
     """
+    return max(_count_class_days(year, month, now or get_current_kst_time()), 1)
+
+
+def count_class_days_in_year(year: int, now=None) -> int:
+    """Class days of the whole year so far, for the yearly attendance rate
+    (resets every January). Same counting rules as count_valid_class_days;
+    returns at least 1 so callers can divide safely."""
     now = now or get_current_kst_time()
+    return max(sum(_count_class_days(year, m, now) for m in range(1, 13)), 1)
+
+
+def _count_class_days(year: int, month: int, now) -> int:
     target = (year, month)
     current = (now.year, now.month)
 
@@ -159,4 +164,4 @@ def count_valid_class_days(year: int, month: int, now=None) -> int:
             continue  # today's class has not started yet
         count += 1
 
-    return max(count, 1)
+    return count

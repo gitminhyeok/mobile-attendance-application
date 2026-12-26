@@ -8,7 +8,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from database import get_db
 from logic import (
-    get_current_kst_time, purge_expired_unnotified, member_status,
+    get_current_kst_time, purge_expired_unnotified, member_status, count_class_days_in_year,
     DROPOUT_DAYS, WARNING_DAYS, MEMO_MAX_LENGTH,
 )
 from dependencies import get_current_user_uid, require_admin, ADMIN_UIDS
@@ -40,6 +40,23 @@ def get_last_attendance_map(db) -> dict:
     return latest
 
 
+def get_yearly_attendance_counts(db) -> dict:
+    """{year: {uid: distinct class days attended (present or late)}} for every
+    year with records, for the yearly attendance ring and its year switcher.
+    Each year counts on its own, so the ring resets every January."""
+    days = {}
+    docs = db.collection("attendance").select(["user_id", "date", "status"]).stream()
+    for doc in docs:
+        data = doc.to_dict()
+        user_id, date_str = data.get("user_id"), data.get("date")
+        if user_id and date_str and data.get("status") in ("present", "late"):
+            days.setdefault(int(date_str[:4]), {}).setdefault(user_id, set()).add(date_str)
+    return {
+        year: {user_id: len(dates) for user_id, dates in users.items()}
+        for year, users in days.items()
+    }
+
+
 @router.get("/admin/api/attendance/daily")
 async def get_daily_attendance(request: Request, date: str, admin_uid: str = Depends(require_admin)):
     db = get_db()
@@ -52,6 +69,31 @@ async def get_daily_attendance(request: Request, date: str, admin_uid: str = Dep
     for doc in docs:
         data = doc.to_dict()
         result[data['user_id']] = data['status']
+
+    return JSONResponse(result)
+
+
+@router.get("/admin/api/attendance/monthly")
+async def get_monthly_attendance(request: Request, year: int, month: int, admin_uid: str = Depends(require_admin)):
+    """{date: {uid: status}} for every class day of the month, for the
+    present/late counts shown on the admin calendar."""
+    db = get_db()
+    if not db:
+        return JSONResponse(status_code=500, content={"message": "Database error"})
+
+    prefix = f"{year}-{month:02d}"
+    docs = (
+        db.collection("attendance")
+        .where(filter=FieldFilter("date", ">=", f"{prefix}-01"))
+        .where(filter=FieldFilter("date", "<=", f"{prefix}-31"))
+        .stream()
+    )
+
+    result = {}
+    for doc in docs:
+        data = doc.to_dict()
+        if data.get("user_id") and data.get("date"):
+            result.setdefault(data["date"], {})[data["user_id"]] = data.get("status")
 
     return JSONResponse(result)
 
@@ -234,6 +276,13 @@ async def admin_dashboard(request: Request):
     today = now.date()
 
     last_attendance = get_last_attendance_map(db)
+    yearly_counts = get_yearly_attendance_counts(db)
+    years = sorted(set(yearly_counts) | {now.year}, reverse=True)
+    year_class_days = {y: count_class_days_in_year(y, now) for y in years}
+
+    def year_rate(user_id, year):
+        attended = yearly_counts.get(year, {}).get(user_id, 0)
+        return min(100, int(attended / year_class_days[year] * 100))
 
     for user_doc in users_ref:
         user_data = user_doc.to_dict()
@@ -276,7 +325,8 @@ async def admin_dashboard(request: Request):
             "is_sick_leave": is_sick_leave,
             "is_auth": is_auth,
             "is_staff": bool(user_data.get("is_staff", False)),
-            "memo": memo
+            "memo": memo,
+            "year_rate": year_rate(user_id, now.year),
         }
 
         if is_auth == 'pending':
@@ -357,6 +407,13 @@ async def admin_dashboard(request: Request):
         "total_pending": len(pending_list),
         "memo_map": {u["uid"]: u["memo"] for u in all_users_list + pending_list},
         "memo_max_length": MEMO_MAX_LENGTH,
-        "warning_days": WARNING_DAYS
+        "warning_days": WARNING_DAYS,
+        "current_year": now.year,
+        # Past years stay viewable from the 년간 출석률 year switcher
+        "years": years,
+        "year_rates": {
+            str(y): {u["uid"]: year_rate(u["uid"], y) for u in all_users_list}
+            for y in years
+        },
     }
     return templates.TemplateResponse(request, "admin/dashboard.html", context)

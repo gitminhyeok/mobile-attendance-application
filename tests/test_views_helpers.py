@@ -1,6 +1,6 @@
 """Streak computation, status message priority, admin last-attendance map."""
 from routers.views import compute_longest_weekly_streak, build_status_message
-from routers.admin import get_last_attendance_map
+from routers.admin import get_last_attendance_map, get_yearly_attendance_counts
 from tests.fakes import FakeDB
 
 
@@ -77,3 +77,15 @@ class TestLastAttendanceMap:
 
     def test_empty_collection(self):
         assert get_last_attendance_map(FakeDB({"attendance": {}})) == {}
+
+
+class TestYearlyAttendanceCounts:
+    def test_counts_distinct_days_per_year(self):
+        db = FakeDB({"attendance": {
+            "a1": {"user_id": "u1", "date": "2026-10-03", "status": "present"},
+            "a2": {"user_id": "u1", "date": "2026-10-10", "status": "late"},
+            "a3": {"user_id": "u1", "date": "2026-10-10", "status": "present"},  # duplicate day
+            "a4": {"user_id": "u1", "date": "2025-12-28", "status": "present"},  # last year
+            "a5": {"user_id": "u2", "date": "2026-01-04", "status": "present"},
+        }})
+        assert get_yearly_attendance_counts(db) == {2026: {"u1": 2, "u2": 1}, 2025: {"u1": 1}}
