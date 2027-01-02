@@ -35,13 +35,28 @@ def member_status(user_data) -> str:
 
 
 def parse_unnotified_date(date_str: str):
-    """Parse an unnotified date stored as 'YY-MM-DD' (or 'YYYY-MM-DD'). Returns None if invalid."""
-    for fmt in ("%y-%m-%d", "%Y-%m-%d"):
+    """Parse an unnotified date: stored as 'YY-MM-DD' (or 'YYYY-MM-DD'), typed
+    by admins as 'DD/MM/YY'. Returns None if invalid."""
+    for fmt in ("%y-%m-%d", "%Y-%m-%d", "%d/%m/%y"):
         try:
             return datetime.strptime(date_str.strip(), fmt).date()
         except (ValueError, AttributeError):
             continue
     return None
+
+
+def store_unnotified_date(date_str: str) -> str:
+    """Normalize an admin-entered date to the stored 'YY-MM-DD' form.
+    Unparseable text is kept as-is so it can be fixed by hand."""
+    date_str = (date_str or "").strip()
+    parsed = parse_unnotified_date(date_str)
+    return parsed.strftime("%y-%m-%d") if parsed else date_str
+
+
+def display_unnotified_date(date_str: str) -> str:
+    """Show a stored unnotified date as 'DD/MM/YY' on the admin page."""
+    parsed = parse_unnotified_date(date_str or "")
+    return parsed.strftime("%d/%m/%y") if parsed else (date_str or "")
 
 
 def quarter_start(d):

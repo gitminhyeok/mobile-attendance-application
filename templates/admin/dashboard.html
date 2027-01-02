@@ -330,10 +330,10 @@
                             </td>
                             <td class="py-4 px-3 w-px whitespace-nowrap text-center">
                                 <div class="flex flex-col gap-1 items-center">
-                                    <input type="text" id="unnotified-date1-{{ user.uid }}" value="{{ user.unnotified_date1 }}" placeholder="YY-MM-DD"
+                                    <input type="text" id="unnotified-date1-{{ user.uid }}" value="{{ user.unnotified_date1 | dmy }}" placeholder="DD/MM/YY"
                                         onblur="autoFormatDate(this)"
                                         class="bg-red-50 border border-red-100 text-red-900 text-[10px] rounded-md w-20 p-1 text-center font-bold focus:ring-red-500">
-                                    <input type="text" id="unnotified-date2-{{ user.uid }}" value="{{ user.unnotified_date2 }}" placeholder="YY-MM-DD"
+                                    <input type="text" id="unnotified-date2-{{ user.uid }}" value="{{ user.unnotified_date2 | dmy }}" placeholder="DD/MM/YY"
                                         onblur="autoFormatDate(this)"
                                         class="bg-red-50 border border-red-100 text-red-900 text-[10px] rounded-md w-20 p-1 text-center font-bold focus:ring-red-500">
                                 </div>
@@ -483,8 +483,8 @@
                     <div>
                         <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1 ml-1">미통보 불참일</label>
                         <div class="flex flex-col gap-1.5">
-                            <input type="text" id="edit-unnotified-date1" onblur="autoFormatDate(this)" placeholder="YY-MM-DD" class="w-full px-3 py-2 bg-red-50 border border-red-100 text-red-900 rounded-lg focus:ring-red-500 font-mono text-xs text-center">
-                            <input type="text" id="edit-unnotified-date2" onblur="autoFormatDate(this)" placeholder="YY-MM-DD" class="w-full px-3 py-2 bg-red-50 border border-red-100 text-red-900 rounded-lg focus:ring-red-500 font-mono text-xs text-center">
+                            <input type="text" id="edit-unnotified-date1" onblur="autoFormatDate(this)" placeholder="DD/MM/YY" class="w-full px-3 py-2 bg-red-50 border border-red-100 text-red-900 rounded-lg focus:ring-red-500 font-mono text-xs text-center">
+                            <input type="text" id="edit-unnotified-date2" onblur="autoFormatDate(this)" placeholder="DD/MM/YY" class="w-full px-3 py-2 bg-red-50 border border-red-100 text-red-900 rounded-lg focus:ring-red-500 font-mono text-xs text-center">
                         </div>
                     </div>
                     <div class="flex flex-col">
@@ -589,8 +589,8 @@
             initial_nickname: {{ user.initial_nickname | tojson }},
             batch: {{ (user.batch or '') | tojson }},
             phone: {{ (user.phone or '') | tojson }},
-            unnotified_date1: {{ (user.unnotified_date1 or '') | tojson }},
-            unnotified_date2: {{ (user.unnotified_date2 or '') | tojson }},
+            unnotified_date1: {{ (user.unnotified_date1 or '') | dmy | tojson }},
+            unnotified_date2: {{ (user.unnotified_date2 or '') | dmy | tojson }},
             is_sick_leave: {{ user.is_sick_leave | tojson }},
             profile_image: {{ (user.profile_image or '') | tojson }},
             is_auth: {{ (user.is_auth or 'approved') | tojson }},
@@ -658,40 +658,53 @@
         }
     }
 
+    // 미통보 불참 dates are typed and shown as DD/MM/YY (e.g. 20/01/24, 20.1.24
+    // or 200124); the server stores them as YY-MM-DD
     function autoFormatDate(input) {
         let val = input.value.trim();
         if (!val) return;
 
-        let year = "";
-        let month = "";
         let day = "";
+        let month = "";
+        let year = "";
 
-        let parts = val.split('-');
+        let parts = val.split(/[\/.\-\s]+/);
         if (parts.length === 3) {
-            year = parts[0].replace(/[^0-9]/g, "");
+            day = parts[0].replace(/[^0-9]/g, "");
             month = parts[1].replace(/[^0-9]/g, "");
-            day = parts[2].replace(/[^0-9]/g, "");
+            year = parts[2].replace(/[^0-9]/g, "");
         } else {
             let digits = val.replace(/[^0-9]/g, "");
             if (digits.length === 6) {
-                year = digits.slice(0, 2);
+                day = digits.slice(0, 2);
                 month = digits.slice(2, 4);
-                day = digits.slice(4, 6);
+                year = digits.slice(4, 6);
             }
         }
 
-        if (year && month && day) {
+        if (day && month && year) {
             if (year.length > 2) year = year.slice(-2);
             month = month.padStart(2, '0');
             day = day.padStart(2, '0');
-            
+
             // Basic validation
             if (parseInt(month) > 12) month = "12";
             if (parseInt(day) > 31) day = "31";
-            
-            input.value = `${year}-${month}-${day}`;
+
+            // Dates before this quarter are wiped by the quarterly reset
+            // (Jan 1 / Apr 1 / Jul 1 / Oct 1), so say so instead of saving them
+            const entered = new Date(2000 + parseInt(year), parseInt(month) - 1, parseInt(day));
+            const now = new Date();
+            const quarterStart = new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1);
+            if (entered < quarterStart) {
+                alert(`이번 분기 시작(${String(quarterStart.getDate()).padStart(2, '0')}/${String(quarterStart.getMonth() + 1).padStart(2, '0')}/${String(quarterStart.getFullYear()).slice(-2)}) 이전 날짜는 분기 초기화로 저장되지 않습니다.`);
+                input.value = "";
+                return;
+            }
+
+            input.value = `${day}/${month}/${year}`;
         } else if (val) {
-            alert("날짜 형식이 올바르지 않습니다. (예: 24-01-20)");
+            alert("날짜 형식이 올바르지 않습니다. (예: 20/01/24)");
             input.value = "";
         }
     }

@@ -49,9 +49,24 @@ class TestParseUnnotifiedDate:
     def test_four_digit_year(self):
         assert logic.parse_unnotified_date("2026-05-03") == date(2026, 5, 3)
 
+    def test_admin_typed_day_month_year(self):
+        assert logic.parse_unnotified_date("03/05/26") == date(2026, 5, 3)
+
     def test_garbage_returns_none(self):
         assert logic.parse_unnotified_date("hello") is None
         assert logic.parse_unnotified_date("") is None
+
+
+class TestUnnotifiedDateFormats:
+    def test_stored_as_year_month_day(self):
+        assert logic.store_unnotified_date(" 03/05/26 ") == "26-05-03"
+        assert logic.store_unnotified_date("26-05-03") == "26-05-03"
+        assert logic.store_unnotified_date("") == ""
+        assert logic.store_unnotified_date("oops") == "oops"
+
+    def test_displayed_as_day_month_year(self):
+        assert logic.display_unnotified_date("26-05-03") == "03/05/26"
+        assert logic.display_unnotified_date("") == ""
 
 
 class TestPurgeExpiredUnnotified:
