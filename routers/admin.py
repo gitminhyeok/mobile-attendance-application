@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from database import get_db
 from logic import (
     get_current_kst_time, purge_expired_unnotified, member_status, count_class_days_in_year,
+    store_unnotified_date, display_unnotified_date,
     DROPOUT_DAYS, WARNING_DAYS, MEMO_MAX_LENGTH,
 )
 from dependencies import get_current_user_uid, require_admin, ADMIN_UIDS
@@ -19,6 +20,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 templates = Jinja2Templates(directory="templates")
+templates.env.filters["dmy"] = display_unnotified_date
 
 
 class BatchAttendanceRequest(BaseModel):
@@ -198,8 +200,8 @@ async def update_user_info(
         return JSONResponse(status_code=500, content={"message": "Database error"})
 
     update_data = {
-        "unnotified_date1": unnotified_date1.strip(),
-        "unnotified_date2": unnotified_date2.strip(),
+        "unnotified_date1": store_unnotified_date(unnotified_date1),
+        "unnotified_date2": store_unnotified_date(unnotified_date2),
         "is_sick_leave": is_sick_leave
     }
 
@@ -345,7 +347,7 @@ async def admin_dashboard(request: Request):
             if days_absent >= DROPOUT_DAYS or unnotified_count >= 2:
                 reasons = []
                 if days_absent >= DROPOUT_DAYS: reasons.append("장기 결석 (3주+)")
-                if unnotified_count >= 2: reasons.append(f"미통보 불참 2회 ({unnotified_date1}, {unnotified_date2})")
+                if unnotified_count >= 2: reasons.append(f"미통보 불참 2회 ({display_unnotified_date(unnotified_date1)}, {display_unnotified_date(unnotified_date2)})")
                 user_info['reason'] = " & ".join(reasons)
                 dropout_list.append(user_info)
             elif days_absent >= WARNING_DAYS:
