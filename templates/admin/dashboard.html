@@ -691,6 +691,17 @@
             if (parseInt(month) > 12) month = "12";
             if (parseInt(day) > 31) day = "31";
 
+            // Dates before this quarter are wiped by the quarterly reset
+            // (Jan 1 / Apr 1 / Jul 1 / Oct 1), so say so instead of saving them
+            const entered = new Date(2000 + parseInt(year), parseInt(month) - 1, parseInt(day));
+            const now = new Date();
+            const quarterStart = new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1);
+            if (entered < quarterStart) {
+                alert(`이번 분기 시작(${String(quarterStart.getDate()).padStart(2, '0')}/${String(quarterStart.getMonth() + 1).padStart(2, '0')}/${String(quarterStart.getFullYear()).slice(-2)}) 이전 날짜는 분기 초기화로 저장되지 않습니다.`);
+                input.value = "";
+                return;
+            }
+
             input.value = `${day}/${month}/${year}`;
         } else if (val) {
             alert("날짜 형식이 올바르지 않습니다. (예: 20/01/24)");
